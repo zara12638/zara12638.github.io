@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personel İzin ve Müsaitlik Formu</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SheetJS (xlsx) Kütüphanesi CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Animasyon için custom CSS */
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        .zoom-in {
+            animation: zoomIn 0.3s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes zoomIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="fixed inset-0 bg-white bg-opacity-90 flex flex-col items-center justify-center z-50">
+        <svg class="animate-spin h-10 w-10 text-indigo-600 mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+        </svg>
+        <p id="loading-text" class="text-lg text-gray-700">Uygulama yükleniyor...</p>
+    </div>
+
+    <div class="w-full max-w-4xl mx-auto">
+        <!-- Kullanıcı Formu Görünümü -->
+        <div id="user-view" class="bg-white p-8 rounded-2xl shadow-xl transition-all duration-500 fade-in">
+            <div class="text-center mb-8">
+                <h1 class="text-3xl font-bold text-gray-800">İzin ve Müsaitlik Bildirim Formu</h1>
+                <p class="text-gray-500 mt-2">Lütfen bilgilerinizi eksiksiz doldurunuz.</p>
+            </div>
+
+            <form id="izin-formu" class="space-y-8">
+                <!-- Ad ve Soyad Alanları -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label for="firstName" class="block text-sm font-medium text-gray-700 mb-1">Adınız</label>
+                        <input type="text" id="firstName" name="firstName" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition">
+                    </div>
+                    <div>
+                        <label for="lastName" class="block text-sm font-medium text-gray-700 mb-1">Soyadınız</label>
+                        <input type="text" id="lastName" name="lastName" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition">
+                    </div>
+                </div>
+
+                <!-- İzin İstenen Günler -->
+                <div>
+                    <label class="block text-lg font-semibold text-gray-800 mb-3">İzin İstenen Günler</label>
+                    <p class="text-sm text-gray-500 mb-3">Bu günlerde tamamen izinli olacaksınız.</p>
+                    <div id="leave-days-checkboxes" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-4">
+                        <!-- İzin günleri JavaScript ile eklenecek -->
+                    </div>
+                </div>
+
+                <!-- Çalışmak İçin Müsait Olunan Günler -->
+                <div class="border-t pt-6">
+                    <label class="block text-lg font-semibold text-gray-800 mb-3">Çalışmak İçin Müsait Olunan Günler</label>
+                     <p class="text-sm text-gray-500 mb-3">Lütfen çalışabileceğiniz günleri ve saat aralıklarını belirtin.</p>
+                    <div id="work-days-checkboxes" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-4">
+                        <!-- Çalışma günleri JavaScript ile eklenecek -->
+                    </div>
+                </div>
+
+                <!-- Müsait Saatler Alanı -->
+                <div id="availability-section" class="space-y-4 hidden">
+                    <h3 class="text-lg font-semibold text-gray-800 border-t pt-4">Müsait Saat Aralıkları</h3>
+                    <div id="availability-inputs" class="space-y-3">
+                        <!-- Müsaitlik inputları dinamik olarak eklenecek -->
+                    </div>
+                </div>
+
+                <!-- Butonlar -->
+                <div class="flex flex-col sm:flex-row items-center justify-between pt-4 gap-4">
+                    <button type="submit" class="w-full sm:w-auto bg-indigo-600 text-white font-bold py-3 px-6 rounded-lg hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-transform transform hover:scale-105">
+                        Bilgileri Gönder
+                    </button>
+                    <button type="button" id="show-admin-panel-btn" class="w-full sm:w-auto bg-gray-700 text-white font-bold py-3 px-6 rounded-lg hover:bg-gray-800 transition-transform transform hover:scale-105">
+                        Admin Paneli
+                    </button>
+                </div>
+            </form>
+            <!-- Bildirim Mesajı -->
+            <div id="notification" class="mt-4 text-center text-green-600 font-medium"></div>
+        </div>
+
+        <!-- Admin Paneli Görünümü (Başlangıçta Gizli) -->
+        <div id="admin-view" class="hidden bg-white p-8 rounded-2xl shadow-xl transition-all duration-500 fade-in">
+            <div class="text-center mb-8">
+                <h1 class="text-3xl font-bold text-gray-800">Admin Paneli</h1>
+                <p class="text-gray-500 mt-2">Personel izin ve müsaitlik kayıtları.</p>
+            </div>
+            
+            <div class="overflow-x-auto">
+                <table class="min-w-full bg-white border border-gray-200 rounded-lg">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Ad Soyad</th>
+                            <th class="px-6 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">İzin Günleri</th>
+                            <th class="px-6 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Müsait Gün ve Saatler</th>
+                            <th class="px-6 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Kayıt Tarihi</th>
+                            <th class="px-6 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">İşlemler</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-table-body" class="divide-y divide-gray-200">
+                        <!-- Veriler JavaScript ile eklenecek -->
+                    </tbody>
+                </table>
+                 <p id="no-data-message" class="text-center py-8 text-gray-500 hidden">Henüz kayıtlı veri bulunmamaktadır.</p>
+            </div>
+            
+            <div class="flex flex-col sm:flex-row items-center justify-between mt-8 gap-4">
+                <div>
+                    <button id="download-excel-btn" class="w-full sm:w-auto bg-green-600 text-white font-bold py-3 px-6 rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-transform transform hover:scale-105">
+                        Verileri İndir
+                    </button>
+                     <button id="delete-all-btn" class="w-full sm:w-auto mt-2 sm:mt-0 sm:ml-2 bg-red-600 text-white font-bold py-3 px-6 rounded-lg hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition-transform transform hover:scale-105">
+                        Tümünü Sil
+                    </button>
+                </div>
+                <button type="button" id="show-user-form-btn" class="w-full sm:w-auto bg-gray-700 text-white font-bold py-3 px-6 rounded-lg hover:bg-gray-800 transition-transform transform hover:scale-105">
+                    Kullanıcı Formuna Dön
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Giriş Modalı -->
+    <div id="admin-login-modal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full flex items-center justify-center z-50">
+        <div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md mx-4 zoom-in">
+            <h2 class="text-2xl font-bold text-center text-gray-800 mb-4">Admin Girişi</h2>
+            <p class="text-center text-gray-500 mb-6">Lütfen devam etmek için şifreyi girin.</p>
+            <div class="space-y-4">
+                <div>
+                    <label for="admin-password" class="sr-only">Şifre</label>
+                    <input type="password" id="admin-password" placeholder="Şifre" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition">
+                </div>
+                <p id="login-error" class="text-red-500 text-sm text-center h-4"></p>
+                <button id="login-btn" class="w-full bg-indigo-600 text-white font-bold py-3 px-6 rounded-lg hover:bg-indigo-700 transition-transform transform hover:scale-105">
+                    Giriş Yap
+                </button>
+                <button id="close-modal-btn" class="w-full bg-gray-200 text-gray-700 font-bold py-3 px-6 rounded-lg hover:bg-gray-300 transition">
+                    İptal
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Silme Onay Modalı -->
+    <div id="confirm-delete-modal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full flex items-center justify-center z-50">
+        <div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md mx-4 zoom-in">
+            <h2 class="text-2xl font-bold text-center text-gray-800 mb-4">Silme Onayı</h2>
+            <p id="confirm-message" class="text-center text-gray-600 mb-6">Bu işlemi yapmak istediğinizden emin misiniz?</p>
+            <div class="flex justify-center gap-4">
+                <button id="confirm-delete-btn" class="w-full bg-red-600 text-white font-bold py-3 px-6 rounded-lg hover:bg-red-700 transition-transform transform hover:scale-105">
+                    Evet, Sil
+                </button>
+                <button id="cancel-delete-btn" class="w-full bg-gray-200 text-gray-700 font-bold py-3 px-6 rounded-lg hover:bg-gray-300 transition">
+                    İptal
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Firebase SDK -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, serverTimestamp, doc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Your web app's Firebase configuration
+        const firebaseConfig = {
+          apiKey: "AIzaSyCk8PziJyP0SEGKnZf0GOqjLfHBj6p1DJU",
+          authDomain: "test12638-74b5c.firebaseapp.com",
+          projectId: "test12638-74b5c",
+          storageBucket: "test12638-74b5c.appspot.com",
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        
+        const ADMIN_PASSWORD = 'admin120';
+
+        // --- DOM Elements ---
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const loadingText = document.getElementById('loading-text');
+        const userView = document.getElementById('user-view');
+        const adminView = document.getElementById('admin-view');
+        const showAdminPanelBtn = document.getElementById('show-admin-panel-btn');
+        const showUserFormBtn = document.getElementById('show-user-form-btn');
+        const izinFormu = document.getElementById('izin-formu');
+        const leaveDaysContainer = document.getElementById('leave-days-checkboxes');
+        const workDaysContainer = document.getElementById('work-days-checkboxes');
+        const availabilityInputsContainer = document.getElementById('availability-inputs');
+        const availabilitySection = document.getElementById('availability-section');
+        const adminTableBody = document.getElementById('admin-table-body');
+        const downloadExcelBtn = document.getElementById('download-excel-btn');
+        const deleteAllBtn = document.getElementById('delete-all-btn');
+        const notification = document.getElementById('notification');
+        const noDataMessage = document.getElementById('no-data-message');
+        const adminLoginModal = document.getElementById('admin-login-modal');
+        const adminPasswordInput = document.getElementById('admin-password');
+        const loginBtn = document.getElementById('login-btn');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+        const loginError = document.getElementById('login-error');
+        const confirmDeleteModal = document.getElementById('confirm-delete-modal');
+        const confirmMessage = document.getElementById('confirm-message');
+        const confirmDeleteBtn = document.getElementById('confirm-delete-btn');
+        const cancelDeleteBtn = document.getElementById('cancel-delete-btn');
+
+        const days = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
+        let allData = []; 
+
+        function createDayCheckboxes(container, name, eventHandler) {
+            days.forEach(day => {
+                const div = document.createElement('div');
+                div.className = 'flex items-center';
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.id = `${name}-${day}`;
+                checkbox.name = name;
+                checkbox.value = day;
+                checkbox.className = 'h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500';
+                if (eventHandler) {
+                    checkbox.addEventListener('change', eventHandler);
+                }
+
+                const label = document.createElement('label');
+                label.htmlFor = `${name}-${day}`;
+                label.textContent = day;
+                label.className = 'ml-2 block text-sm text-gray-900';
+                
+                div.appendChild(checkbox);
+                div.appendChild(label);
+                container.appendChild(div);
+            });
+        }
+
+        function handleWorkDaySelection(event) {
+            const day = event.target.value;
+            const isChecked = event.target.checked;
+            const existingInput = document.getElementById(`time-${day}`);
+
+            if (isChecked && !existingInput) {
+                const div = document.createElement('div');
+                div.id = `container-time-${day}`;
+                div.className = 'flex items-center gap-4 fade-in';
+                
+                const label = document.createElement('label');
+                label.htmlFor = `time-${day}`;
+                label.textContent = `${day}:`;
+                label.className = 'w-24 text-sm font-medium text-gray-700';
+                
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.id = `time-${day}`;
+                input.placeholder = 'Örn: 09:00 - 17:00';
+                input.className = 'w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-1 focus:ring-indigo-500';
+                
+                div.appendChild(label);
+                div.appendChild(input);
+                availabilityInputsContainer.appendChild(div);
+            } else if (!isChecked && existingInput) {
+                document.getElementById(`container-time-${day}`).remove();
+            }
+
+            const anyChecked = document.querySelector('input[name="work_days"]:checked');
+            availabilitySection.style.display = anyChecked ? 'block' : 'none';
+        }
+
+        async function handleFormSubmit(event) {
+            event.preventDefault();
+            const firstName = izinFormu.firstName.value.trim();
+            const lastName = izinFormu.lastName.value.trim();
+            
+            if (!firstName || !lastName) {
+                showNotification("Lütfen adınızı ve soyadınızı girin.", "error");
+                return;
+            }
+
+            const leaveDays = Array.from(document.querySelectorAll('input[name="leave_days"]:checked')).map(cb => cb.value);
+            const workDays = Array.from(document.querySelectorAll('input[name="work_days"]:checked')).map(cb => cb.value);
+            
+            if (leaveDays.length === 0 && workDays.length === 0) {
+                showNotification("Lütfen en az bir izin veya çalışma günü seçin.", "error");
+                return;
+            }
+
+            const workAvailability = {};
+            let allHoursFilled = true;
+            workDays.forEach(day => {
+                const timeInput = document.getElementById(`time-${day}`);
+                if (timeInput && timeInput.value.trim()) {
+                    workAvailability[day] = timeInput.value.trim();
+                } else {
+                    allHoursFilled = false;
+                }
+            });
+
+            if (!allHoursFilled) {
+                showNotification("Lütfen seçtiğiniz tüm çalışma günleri için müsait saatleri belirtin.", "error");
+                return;
+            }
+
+            try {
+                const collectionRef = collection(db, `artifacts/${appId}/public/data/izinler`);
+                await addDoc(collectionRef, {
+                    firstName,
+                    lastName,
+                    leaveDays,
+                    workAvailability,
+                    createdAt: serverTimestamp()
+                });
+                showNotification("Bilgileriniz başarıyla kaydedildi!", "success");
+                izinFormu.reset();
+                availabilityInputsContainer.innerHTML = '';
+                availabilitySection.style.display = 'none';
+            } catch (error) {
+                console.error("Veri kaydetme hatası: ", error);
+                showNotification("Bir hata oluştu, lütfen tekrar deneyin.", "error");
+            }
+        }
+
+        function renderAdminTable(data) {
+            allData = data;
+            adminTableBody.innerHTML = '';
+            
+            const hasData = data.length > 0;
+            noDataMessage.classList.toggle('hidden', hasData);
+            downloadExcelBtn.disabled = !hasData;
+            deleteAllBtn.disabled = !hasData;
+            downloadExcelBtn.classList.toggle('opacity-50', !hasData);
+            deleteAllBtn.classList.toggle('opacity-50', !hasData);
+            downloadExcelBtn.classList.toggle('cursor-not-allowed', !hasData);
+            deleteAllBtn.classList.toggle('cursor-not-allowed', !hasData);
+
+            data.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-gray-50';
+                
+                const formattedDate = item.createdAt ? new Date(item.createdAt.seconds * 1000).toLocaleString('tr-TR') : 'N/A';
+                const leaveDaysStr = item.leaveDays.length > 0 ? item.leaveDays.join(', ') : '-';
+                const workAvailabilityStr = Object.keys(item.workAvailability).length > 0 
+                    ? Object.entries(item.workAvailability).map(([day, time]) => `${day}: ${time}`).join('; ')
+                    : '-';
+                
+                const deleteButton = `<button data-id="${item.id}" class="delete-btn text-red-500 hover:text-red-700 font-medium">Sil</button>`;
+
+                tr.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${item.firstName} ${item.lastName}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${leaveDaysStr}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${workAvailabilityStr}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${formattedDate}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm">${deleteButton}</td>
+                `;
+                adminTableBody.appendChild(tr);
+            });
+            
+            // Add event listeners to new delete buttons
+            document.querySelectorAll('.delete-btn').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    const id = e.target.dataset.id;
+                    showConfirmationModal('Bu kaydı kalıcı olarak silmek istediğinizden emin misiniz?', () => deleteSingleEntry(id));
+                });
+            });
+        }
+        
+        function downloadExcel() {
+            if (allData.length === 0) {
+                showNotification("İndirilecek veri bulunmuyor.", "error");
+                return;
+            }
+
+            const formattedData = allData.map(item => ({
+                'Ad Soyad': `${item.firstName} ${item.lastName}`,
+                'İzin İstenen Günler': item.leaveDays.length > 0 ? item.leaveDays.join(', ') : '-',
+                'Müsait Olunan Gün ve Saatler': Object.keys(item.workAvailability).length > 0 
+                    ? Object.entries(item.workAvailability).map(([day, time]) => `${day}: ${time}`).join('; ')
+                    : '-',
+                'Kayıt Tarihi': item.createdAt ? new Date(item.createdAt.seconds * 1000).toLocaleString('tr-TR') : 'N/A'
+            }));
+
+            const worksheet = XLSX.utils.json_to_sheet(formattedData);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "İzin ve Müsaitlik");
+            
+            worksheet['!cols'] = [{ wch: 25 }, { wch: 40 }, { wch: 50 }, { wch: 25 }];
+
+            XLSX.writeFile(workbook, "Personel_Durum_Listesi.xlsx");
+        }
+        
+        // --- Delete Functions ---
+        
+        let onConfirmCallback = null;
+
+        function showConfirmationModal(message, callback) {
+            confirmMessage.textContent = message;
+            onConfirmCallback = callback;
+            confirmDeleteModal.classList.remove('hidden');
+        }
+
+        async function deleteSingleEntry(id) {
+            try {
+                const docRef = doc(db, `artifacts/${appId}/public/data/izinler`, id);
+                await deleteDoc(docRef);
+                console.log("Kayıt silindi:", id);
+            } catch (error) {
+                console.error("Kayıt silinirken hata oluştu:", error);
+            }
+        }
+
+        async function deleteAllEntries() {
+            const deletePromises = allData.map(item => deleteSingleEntry(item.id));
+            try {
+                await Promise.all(deletePromises);
+                console.log("Tüm kayıtlar silindi.");
+            } catch (error) {
+                console.error("Tüm kayıtlar silinirken bir hata oluştu:", error);
+            }
+        }
+
+        function showNotification(message, type = "success") {
+            notification.textContent = message;
+            notification.className = `mt-4 text-center font-medium ${type === 'success' ? 'text-green-600' : 'text-red-600'}`;
+            setTimeout(() => {
+                notification.textContent = '';
+            }, 4000);
+        }
+
+        function handleAdminLogin() {
+            const password = adminPasswordInput.value;
+            if (password === ADMIN_PASSWORD) {
+                adminLoginModal.classList.add('hidden');
+                userView.classList.add('hidden');
+                adminView.classList.remove('hidden');
+                adminPasswordInput.value = '';
+                loginError.textContent = '';
+            } else {
+                loginError.textContent = 'Hatalı şifre. Lütfen tekrar deneyin.';
+            }
+        }
+
+        // --- Event Listeners ---
+        showAdminPanelBtn.addEventListener('click', () => {
+            adminLoginModal.classList.remove('hidden');
+            adminPasswordInput.focus();
+        });
+
+        showUserFormBtn.addEventListener('click', () => {
+            adminView.classList.add('hidden');
+            userView.classList.remove('hidden');
+        });
+
+        closeModalBtn.addEventListener('click', () => {
+            adminLoginModal.classList.add('hidden');
+            adminPasswordInput.value = '';
+            loginError.textContent = '';
+        });
+
+        loginBtn.addEventListener('click', handleAdminLogin);
+        adminPasswordInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') {
+                handleAdminLogin();
+            }
+        });
+
+        izinFormu.addEventListener('submit', handleFormSubmit);
+        downloadExcelBtn.addEventListener('click', downloadExcel);
+        
+        deleteAllBtn.addEventListener('click', () => {
+            showConfirmationModal('TÜM kayıtları kalıcı olarak silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.', deleteAllEntries);
+        });
+        
+        cancelDeleteBtn.addEventListener('click', () => {
+            confirmDeleteModal.classList.add('hidden');
+            onConfirmCallback = null;
+        });
+        
+        confirmDeleteBtn.addEventListener('click', () => {
+            if (typeof onConfirmCallback === 'function') {
+                onConfirmCallback();
+            }
+            confirmDeleteModal.classList.add('hidden');
+            onConfirmCallback = null;
+        });
+
+        // --- Main Application Logic ---
+        function initializeAppComponents() {
+            createDayCheckboxes(leaveDaysContainer, 'leave_days', null);
+            createDayCheckboxes(workDaysContainer, 'work_days', handleWorkDaySelection);
+
+            const collectionRef = collection(db, `artifacts/${appId}/public/data/izinler`);
+            onSnapshot(collectionRef, (snapshot) => {
+                const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                data.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+                renderAdminTable(data);
+            }, (error) => {
+                console.error("Veri dinleme hatası:", error);
+            });
+            
+            loadingOverlay.classList.add('hidden');
+        }
+
+        // --- Authentication Handler ---
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                // User is signed in.
+                console.log("Kullanıcı doğrulandı:", user.uid);
+                initializeAppComponents();
+            } else {
+                // User is signed out. Attempt to sign in anonymously.
+                console.log("Kullanıcı bulunamadı, anonim olarak giriş deneniyor...");
+                try {
+                    await signInAnonymously(auth);
+                } catch (error) {
+                    console.error("Kimlik doğrulama hatası:", error);
+                    loadingText.textContent = 'Uygulama başlatılamadı. Lütfen Firebase ayarlarınızı kontrol edin.';
+                    loadingText.classList.add('text-red-500');
+                }
+            }
+        });
+
+    </script>
+</body>
+</html>
